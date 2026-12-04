@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
@@ -44,6 +45,9 @@ public class EventsHttpTests
 			builder.UseEnvironment("Testing");
 			builder.UseSetting("ConnectionStrings:DefaultConnection", database.ConnectionString);
 			builder.UseContentRoot(FindWebProjectRoot());
+			builder.ConfigureAppConfiguration((_, configuration) =>
+				configuration.AddInMemoryCollection(new Dictionary<string, string?>
+				{ ["ConnectionStrings:DefaultConnection"] = database.ConnectionString }));
 			builder.ConfigureTestServices(services =>
 			{
 				services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
