@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using System.Net;
 using System.Text.RegularExpressions;
 using CampusEvents.Data;
@@ -17,7 +18,7 @@ using Xunit;
 
 namespace CampusEvents.Tests;
 
-public class AuthenticationHttpTests
+public partial class AuthenticationHttpTests
 {
 	private const string ParticipantEmail = "student@example.test";
 	private const string ParticipantPassword = "CampusTestPassword1!";
@@ -31,11 +32,23 @@ public class AuthenticationHttpTests
 		return clock;
 	}
 
-	private static WebApplicationFactory<Program> CreateHost(IsolatedSqlServerDatabase database, FakeTimeProvider clock)
+	private static WebApplicationFactory<Program> CreateHost(IsolatedSqlServerDatabase database, FakeTimeProvider clock, bool hardening = false, HardeningLogProvider? logs = null)
 	{
 		return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
 		{
 			builder.UseEnvironment("Testing");
+            if (hardening)
+            {
+                builder.UseSetting("AccountRateLimit:TestPermitLimit", "2");
+                builder.UseSetting("AccountRateLimit:TestWindowSeconds", "10");
+                builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware", "Information");
+            }
+            if (logs is not null)
+                builder.ConfigureLogging(logging =>
+                {
+                    logging.AddProvider(logs);
+                    if (hardening) logging.AddFilter<HardeningLogProvider>("Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware", LogLevel.Information);
+                });
 			builder.UseSetting("ConnectionStrings:DefaultConnection", database.ConnectionString);
 
 			// Resolve the application content root for the integration-test host.
@@ -46,13 +59,16 @@ public class AuthenticationHttpTests
 			builder.ConfigureAppConfiguration((_, configuration) =>
 				configuration.AddInMemoryCollection(new Dictionary<string, string?>
 				{
-					["ConnectionStrings:DefaultConnection"] = database.ConnectionString
+					["ConnectionStrings:DefaultConnection"] = database.ConnectionString,
+                    ["AccountRateLimit:TestPermitLimit"] = hardening ? "2" : "5",
+                    ["AccountRateLimit:TestWindowSeconds"] = hardening ? "10" : "60"
 				}));
 
 			// Replace the EF Core registration to use the same isolated database.
 			builder.ConfigureTestServices(services =>
 			{
-				services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
+				if (hardening) services.AddTransient<IStartupFilter, TestClientIpStartupFilter>();
+                services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
 				services.RemoveAll<ApplicationDbContext>();
 				services.AddDbContext<ApplicationDbContext>(options =>
 					options.UseSqlServer(database.ConnectionString));

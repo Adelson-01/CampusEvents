@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpLogging;
 using CampusEvents.Services;
 using CampusEvents.Data;
 using CampusEvents.Models;
@@ -7,7 +10,12 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
-builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+// The approved deployment zone must be configured explicitly; local classroom fallback only.
+var zoneId = builder.Configuration["ApplicationTime:TimeZoneId"];
+var zone = string.IsNullOrWhiteSpace(zoneId) ? TimeZoneInfo.Local : TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+if (builder.Environment.IsProduction() && string.IsNullOrWhiteSpace(zoneId))
+    throw new InvalidOperationException("ApplicationTime:TimeZoneId must be configured for Production.");
+builder.Services.AddSingleton<TimeProvider>(new ApplicationTimeProvider(zone));
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
 	?? throw new InvalidOperationException("Connection string 'DefaultConnection' was not found.");
@@ -30,11 +38,56 @@ builder.Services.ConfigureApplicationCookie(options =>
 {
 	options.LoginPath = "/Account/Login";
 	options.AccessDeniedPath = "/Account/AccessDenied";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    options.SlidingExpiration = true;
 });
 
 builder.Services.AddScoped<RegistrationService>();
 
+builder.Services.AddRateLimiter(options =>
+{
+	options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+	options.AddPolicy("account-post", context =>
+		RateLimitPartition.GetFixedWindowLimiter(
+			partitionKey: $"{context.Request.Path.Value?.ToLowerInvariant()}:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}",
+			factory: _ => new FixedWindowRateLimiterOptions
+			{
+				PermitLimit = builder.Environment.IsEnvironment("Testing") ? Math.Clamp(builder.Configuration.GetValue("AccountRateLimit:TestPermitLimit", 5), 1, 100) : 5,
+				Window = TimeSpan.FromSeconds(builder.Environment.IsEnvironment("Testing") ? Math.Clamp(builder.Configuration.GetValue("AccountRateLimit:TestWindowSeconds", 60), 1, 60) : 60),
+				QueueLimit = 0,
+				AutoReplenishment = true
+			}));
+
+	options.OnRejected = async (context, cancellationToken) =>
+	{
+		context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+		if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+		{
+			context.HttpContext.Response.Headers["Retry-After"] =
+				Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
+		}
+		await context.HttpContext.Response.WriteAsync(
+			"Too many attempts. Please try again later.", cancellationToken);
+	};
+});
+
+builder.Services.AddHttpLogging(options =>
+{
+	options.LoggingFields =
+		HttpLoggingFields.RequestMethod |
+		HttpLoggingFields.RequestPath |
+		HttpLoggingFields.ResponseStatusCode |
+		HttpLoggingFields.Duration;
+	options.CombineLogs = true;
+});
+
 var app = builder.Build();
+
+app.UseHttpLogging();
 
 if (!app.Environment.IsDevelopment())
 {
@@ -45,6 +98,7 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

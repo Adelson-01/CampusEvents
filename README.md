@@ -147,3 +147,27 @@ Development connection settings are stored using User Secrets.
 
 Production credentials, passwords, local databases and
 generated build files must not be committed to GitHub.
+
+
+## Lesson 09 — Release engineering
+
+The application targets .NET 10; use its actual SDK and project paths rather than the lesson's renamed .NET 11 example. The new changes do not require an EF migration. For Production configure an approved `ApplicationTime:TimeZoneId`, protected SQL runtime connection, persistent Data Protection keys and host TLS/proxy policy. Development seed accounts remain Development only.
+
+```powershell
+dotnet restore .\CampusEvents.slnx
+dotnet build .\CampusEvents.slnx -c Release --no-restore
+dotnet test .\tests\CampusEvents.Tests\CampusEvents.Tests.csproj -c Release --no-build
+dotnet package list .\src\CampusEvents\CampusEvents.csproj --vulnerable --include-transitive
+dotnet package list .\tests\CampusEvents.Tests\CampusEvents.Tests.csproj --vulnerable --include-transitive
+dotnet publish .\src\CampusEvents\CampusEvents.csproj -c Release --no-build -o .\artifacts\CampusEvents-Release
+```
+
+CI `.github/workflows/cems-ci.yml` checks the lesson-09 push and PRs to main, and is reusable by CD. It builds, runs actual SQL Server LocalDB tests, publishes a Release ZIP and records SHA-256 only after success. No Azure secrets in CI.
+
+- [Final traceability](docs/Project1-Traceability.md) and [root RTM](RTM.md)
+- [Production readiness](docs/Production-Readiness.md)
+- [Operations SOP](docs/Operations-SOP.md)
+- [Recovery and incident response](docs/Recovery-and-Incident-Response.md)
+- [Lesson 09 procedures](docs/lesson-09-traceability.md)
+
+Record actual test results, advisory review, CI URL, source commit and SHA-256. Production approvals and deployment remain pending.

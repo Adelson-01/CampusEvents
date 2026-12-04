@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using System.Net;
 using System.Text.RegularExpressions;
 using CampusEvents.Data;
@@ -17,7 +18,7 @@ using Xunit;
 
 namespace CampusEvents.Tests;
 
-public class OrganizerEventHttpTests
+public partial class OrganizerEventHttpTests
 {
 	private const string OwnerEmail = "owner@example.test";
 	private const string OtherEmail = "other@example.test";
@@ -32,11 +33,12 @@ public class OrganizerEventHttpTests
 		return clock;
 	}
 
-	private static WebApplicationFactory<Program> CreateHost(IsolatedSqlServerDatabase database, FakeTimeProvider clock)
+	private static WebApplicationFactory<Program> CreateHost(IsolatedSqlServerDatabase database, FakeTimeProvider clock, Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor? interceptor = null, HardeningLogProvider? logs = null)
 	{
 		return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
 		{
 			builder.UseEnvironment("Testing");
+            if (logs is not null) builder.ConfigureLogging(logging => logging.AddProvider(logs));
 			builder.UseSetting("ConnectionStrings:DefaultConnection", database.ConnectionString);
 
 			// Resolve the application content root for the integration-test host.
@@ -50,7 +52,11 @@ public class OrganizerEventHttpTests
 			{
 				services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
 				services.RemoveAll<ApplicationDbContext>();
-				services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(database.ConnectionString));
+				services.AddDbContext<ApplicationDbContext>(options =>
+                {
+                    options.UseSqlServer(database.ConnectionString);
+                    if (interceptor is not null) options.AddInterceptors(interceptor);
+                });
 				services.RemoveAll<TimeProvider>();
 				services.AddSingleton<TimeProvider>(clock);
 			});
