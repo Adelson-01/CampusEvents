@@ -480,3 +480,10 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# CEMS release and secret artifacts
+/cems-release.zip
+*.bak
+*.trx
+*.zip
+**/appsettings.Local.json
