@@ -108,6 +108,15 @@ dotnet run --project src/CampusEvents --launch-profile https
 
 See [Lesson 04 evidence and checks](docs/lesson-04-traceability.md) and [RTM](RTM.md). The generated `AddIdentityAuthentication` migration and model snapshot must be committed before repository handoff.
 
+### Lesson 05
+
+- Organizer-only management list and Create/Edit forms.
+- Draft creation with server-assigned owner, status and creation time.
+- Owned-Draft editing, validation, retained input and antiforgery protection.
+- Isolated SQL Server HTTP regressions for role, ownership and persistence.
+
+No new migration is required. Sign in with the configured Development Organizer account and open Organizer Events. See [Lesson 05 verification](docs/lesson-05-traceability.md).
+
 ## Security
 
 Development connection settings are stored using User Secrets.
