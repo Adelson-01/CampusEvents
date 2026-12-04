@@ -134,6 +134,13 @@ No new migration or package is required. Registration-dependent deletion and cap
 - Generate and inspect the `AddParticipantRegistrations` EF migration on the existing Lesson 06 branch baseline before applying it. Do not drop the development database.
 - See [Lesson 07 verification](docs/lesson-07-traceability.md).
 
+### Lesson 08
+
+- Organizer registration oversight is owner-scoped; foreign registrations require both Organizer and Administrator roles. Administrator-only users cannot access participant details.
+- Administration supports all-Event oversight with pagination and current registration counts, eligible cancellation, existing-user Organizer role membership, and Category CRUD.
+- Before generating `EnforceCategoryNameUniqueness`, run [Category preflight SQL](docs/lesson-08-category-preflight.sql) on the intended Development database. Inspect the migration: `Categories.Name` becomes non-null `nvarchar(100)` with explicit case-insensitive collation and a unique index. Preserve existing relationships and data.
+- See [Lesson 08 verification](docs/lesson-08-traceability.md). Role changes require a fresh sign-in for deterministic session verification. Concurrent lifecycle coordination is addressed in Lesson 09.
+
 ## Security
 
 Development connection settings are stored using User Secrets.
