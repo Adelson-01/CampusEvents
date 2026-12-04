@@ -126,6 +126,14 @@ No new migration is required. Sign in with the configured Development Organizer 
 
 No new migration or package is required. Registration-dependent deletion and capacity checks remain pending for Lesson 07. See [Lesson 06 verification](docs/lesson-06-traceability.md).
 
+### Lesson 07
+
+- Current registrations, participant registration/cancellation, My Registrations and live availability.
+- SQL Server transaction and Event row locks serialize registration capacity decisions with Organizer capacity edits; a unique User/Event index prevents duplicate current registrations.
+- Draft deletion is refused while registrations exist. Existing authentication, catalog and lifecycle behavior retained.
+- Generate and inspect the `AddParticipantRegistrations` EF migration on the existing Lesson 06 branch baseline before applying it. Do not drop the development database.
+- See [Lesson 07 verification](docs/lesson-07-traceability.md).
+
 ## Security
 
 Development connection settings are stored using User Secrets.
