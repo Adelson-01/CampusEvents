@@ -61,6 +61,18 @@ dotnet run --project src/CampusEvents
 - Controlled HTTP 404 responses
 - Isolated SQL Server regression tests
 
+### Lesson 03
+
+- Search by Event title or location and filter by Category.
+- Database-side pagination (10, 25 or 50 Events per page), deterministic ordering and result ranges.
+- Filter-preserving First, Previous, Next and Last navigation; clear and empty states.
+- Controlled HTML HTTP 400 for invalid page sizes.
+- Isolated SQL Server controller and HTTP regression tests (including retained seed tests).
+
+Run the suite from the solution root with `dotnet test`. LocalDB is the default test endpoint; the tests use their own GUID-named databases. Do not point `CEMS_TEST_SQLSERVER` at an application or production database. See [Lesson 03 verification](docs/lesson-03-traceability.md) and [RTM](RTM.md).
+
+No new EF migration is required for Lesson 03.
+
 ## Security
 
 Development connection settings are stored using User Secrets.
