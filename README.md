@@ -27,6 +27,24 @@ dotnet user-secrets init --project src/CampusEvents
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=(localdb)\MSSQLLocalDB;Database=CampusEventsDb;Trusted_Connection=True" --project src/CampusEvents
 ```
 
+## Lesson 04 — local classroom accounts
+
+The Development startup needs two distinct classroom accounts. Configure them in the existing User Secrets store before running the app. Use strong, unique local passwords; the values below are placeholders, never literal passwords to use. Do not commit credentials.
+
+```powershell
+dotnet user-secrets set "SeedAccounts:Administrator:Email" "admin@campus.local" --project src/CampusEvents
+dotnet user-secrets set "SeedAccounts:Organizer:Email" "organizer@campus.local" --project src/CampusEvents
+$adminPassword = [System.Net.NetworkCredential]::new("", (Read-Host "Administrator password" -AsSecureString)).Password
+dotnet user-secrets set "SeedAccounts:Administrator:Password" $adminPassword --project src/CampusEvents
+$organizerPassword = [System.Net.NetworkCredential]::new("", (Read-Host "Organizer password" -AsSecureString)).Password
+dotnet user-secrets set "SeedAccounts:Organizer:Password" $organizerPassword --project src/CampusEvents
+Remove-Variable adminPassword,organizerPassword
+```
+
+Use a private terminal. User Secrets is local Development storage, not a production secret vault. Existing classroom passwords are preserved by seeding; subsequent changes require authorized password reset. The Organizer retains the original `seed-organizer-001` ID.
+
+For the Lesson 04 upgrade, generate `AddIdentityAuthentication` only if it has not already been created, inspect the generated migration, then apply it. Preserve existing rows and the Events organizer FK; do not drop the Development database.
+
 ## Apply database migrations
 
 ```powershell
@@ -60,6 +78,53 @@ dotnet run --project src/CampusEvents
 - Individual event details
 - Controlled HTTP 404 responses
 - Isolated SQL Server regression tests
+
+### Lesson 03
+
+- Search by Event title or location and filter by Category.
+- Database-side pagination (10, 25 or 50 Events per page), deterministic ordering and result ranges.
+- Filter-preserving First, Previous, Next and Last navigation; clear and empty states.
+- Controlled HTML HTTP 400 for invalid page sizes.
+- Isolated SQL Server controller and HTTP regression tests (including retained seed tests).
+
+Run the suite from the solution root with `dotnet test`. LocalDB is the default test endpoint; the tests use their own GUID-named databases. Do not point `CEMS_TEST_SQLSERVER` at an application or production database. See [Lesson 03 verification](docs/lesson-03-traceability.md) and [RTM](RTM.md).
+
+No new EF migration is required for Lesson 03.
+
+### Lesson 04
+
+- ASP.NET Core Identity accounts, registration and login.
+- Authenticated Participant area; independent Organizer and Administrator roles.
+- Development-only role/account seeding preserving existing Event ownership.
+- Antiforgery-protected Logout POST, local return URL checks and access-denied page.
+- Real HTTP regression tests using isolated SQL Server databases, plus migration-preservation and seed-conflict checks.
+
+Run account scenarios through HTTPS:
+
+```powershell
+dotnet dev-certs https --trust
+dotnet run --project src/CampusEvents --launch-profile https
+```
+
+See [Lesson 04 evidence and checks](docs/lesson-04-traceability.md) and [RTM](RTM.md). The generated `AddIdentityAuthentication` migration and model snapshot must be committed before repository handoff.
+
+### Lesson 05
+
+- Organizer-only management list and Create/Edit forms.
+- Draft creation with server-assigned owner, status and creation time.
+- Owned-Draft editing, validation, retained input and antiforgery protection.
+- Isolated SQL Server HTTP regressions for role, ownership and persistence.
+
+No new migration is required. Sign in with the configured Development Organizer account and open Organizer Events. See [Lesson 05 verification](docs/lesson-05-traceability.md).
+
+### Lesson 06
+
+- Organizer lifecycle commands: publish a future Draft, cancel a future Published Event, and permanently delete an owned Draft after confirmation.
+- Owned Draft and Published editing; Cancelled Events cannot be edited or republished.
+- Cancelled Event Details remain accessible by direct link while the public catalog excludes Cancelled Events.
+- POST antiforgery, ownership and state/time guards; redirect feedback and lifecycle HTTP regression tests.
+
+No new migration or package is required. Registration-dependent deletion and capacity checks remain pending for Lesson 07. See [Lesson 06 verification](docs/lesson-06-traceability.md).
 
 ## Security
 
