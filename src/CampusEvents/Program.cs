@@ -7,7 +7,8 @@ using CampusEvents.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
-var builder = WebApplication.CreateBuilder(args);
+var bootstrapAdministrator = args.Contains("--bootstrap-admin", StringComparer.Ordinal);
+var builder = WebApplication.CreateBuilder(args.Where(arg => arg != "--bootstrap-admin").ToArray());
 
 builder.Services.AddControllersWithViews();
 // The approved deployment zone must be configured explicitly; local classroom fallback only.
@@ -86,6 +87,17 @@ builder.Services.AddHttpLogging(options =>
 });
 
 var app = builder.Build();
+
+// Explicit local operator command; never an HTTP endpoint or automatic host seeder.
+if (bootstrapAdministrator)
+{
+    if (!app.Environment.IsProduction() || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WEBSITE_INSTANCE_ID")))
+        throw new InvalidOperationException("Bootstrap must be executed locally by an authorized operator in Production mode.");
+    using var bootstrapScope = app.Services.CreateScope();
+    await ProductionAdministratorBootstrap.RunAsync(bootstrapScope.ServiceProvider);
+    Console.WriteLine("Production Administrator initialized. No HTTP server was started.");
+    return;
+}
 
 app.UseHttpLogging();
 
