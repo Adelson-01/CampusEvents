@@ -117,6 +117,15 @@ See [Lesson 04 evidence and checks](docs/lesson-04-traceability.md) and [RTM](RT
 
 No new migration is required. Sign in with the configured Development Organizer account and open Organizer Events. See [Lesson 05 verification](docs/lesson-05-traceability.md).
 
+### Lesson 06
+
+- Organizer lifecycle commands: publish a future Draft, cancel a future Published Event, and permanently delete an owned Draft after confirmation.
+- Owned Draft and Published editing; Cancelled Events cannot be edited or republished.
+- Cancelled Event Details remain accessible by direct link while the public catalog excludes Cancelled Events.
+- POST antiforgery, ownership and state/time guards; redirect feedback and lifecycle HTTP regression tests.
+
+No new migration or package is required. Registration-dependent deletion and capacity checks remain pending for Lesson 07. See [Lesson 06 verification](docs/lesson-06-traceability.md).
+
 ## Security
 
 Development connection settings are stored using User Secrets.
